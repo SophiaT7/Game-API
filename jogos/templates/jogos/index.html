@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Meus Jogos</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 700px;
+            margin: 30px auto;
+        }
+        input { padding: 6px; margin: 4px 0; }
+        li { margin: 8px 0; }
+        button { margin-left: 6px; }
+        .zerado { color: green; }
+        #mensagem { color: darkred; }
+    </style>
+</head>
+<body>
+    <h1>Meus Jogos</h1>
+
+    <h2>Cadastrar jogo</h2>
+    <form id="formulario">
+        <input type="text" id="nome" placeholder="Nome">
+        <input type="text" id="plataforma" placeholder="Plataforma">
+        <input type="number" id="ano" placeholder="Ano">
+        <button type="submit">Cadastrar</button>
+    </form>
+    <p id="mensagem"></p>
+
+    <h2>Jogos</h2>
+    <ul id="lista"></ul>
+
+    <script>
+        const API = "/api/jogos/";
+        const lista = document.getElementById("lista");
+        const formulario = document.getElementById("formulario");
+        const mensagem = document.getElementById("mensagem");
+
+        async function carregarJogos() {
+            const resposta = await fetch(API);
+            const dados = await resposta.json();
+
+            lista.innerHTML = "";
+            for (const jogo of dados.jogos) {
+                const item = document.createElement("li");
+                item.textContent = jogo.nome + " - " + jogo.plataforma
+                    + " (" + jogo.ano + ")";
+
+                if (jogo.zerado) {
+                    item.textContent += " [zerado]";
+                    item.className = "zerado";
+                }
+
+                const botaoZerar = document.createElement("button");
+                botaoZerar.textContent =
+                    jogo.zerado ? "Desmarcar zerado" : "Marcar como zerado";
+                botaoZerar.onclick = () => alterarZerado(jogo);
+
+                const botaoExcluir = document.createElement("button");
+                botaoExcluir.textContent = "Excluir";
+                botaoExcluir.onclick = () => excluirJogo(jogo.id);
+
+                item.append(botaoZerar, botaoExcluir);
+                lista.appendChild(item);
+            }
+        }
+
+        formulario.addEventListener("submit", async (evento) => {
+            evento.preventDefault();
+
+            const campoAno = document.getElementById("ano").value;
+            const novoJogo = {
+                nome: document.getElementById("nome").value,
+                plataforma: document.getElementById("plataforma").value,
+                ano: campoAno ? Number(campoAno) : "",
+            };
+
+            const resposta = await fetch(API, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(novoJogo),
+            });
+
+            if (resposta.status === 201) {
+                mensagem.textContent = "";
+                formulario.reset();
+                carregarJogos();
+            } else {
+                const dados = await resposta.json();
+                mensagem.textContent = dados.erro;
+            }
+        });
+
+        async function alterarZerado(jogo) {
+            await fetch(API + jogo.id + "/", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ zerado: !jogo.zerado }),
+            });
+            carregarJogos();
+        }
+
+        async function excluirJogo(id) {
+            if (!confirm("Excluir este jogo?")) {
+                return;
+            }
+            await fetch(API + id + "/", { method: "DELETE" });
+            carregarJogos();
+        }
+
+        carregarJogos();
+    </script>
+</body>
+</html>
